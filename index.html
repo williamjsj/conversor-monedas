@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Conversor de Monedas: COP - USD - CLP</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary-color: #007bff; /* Azul vibrante */
+      --secondary-color: #6c757d; /* Gris para textos */
+      --background-color: #e9ecef; /* Fondo claro */
+      --card-background: #ffffff; /* Fondo del contenedor */
+      --border-radius: 8px;
+      --shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      background-color: var(--background-color);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      color: #343a40;
+    }
+
+    .container {
+      max-width: 450px;
+      width: 90%;
+      background-color: var(--card-background);
+      padding: 30px;
+      border-radius: var(--border-radius);
+      box-shadow: var(--shadow);
+    }
+
+    h1 {
+      text-align: center;
+      color: var(--primary-color);
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+    
+    .subtitle {
+        text-align: center;
+        color: var(--secondary-color);
+        font-size: 0.95rem;
+        margin-bottom: 25px;
+    }
+
+    .input-group {
+      margin: 20px 0;
+      position: relative;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 500;
+      font-size: 0.9rem;
+      color: #495057;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px 15px;
+      font-size: 1rem;
+      border: 1px solid #ced4da;
+      border-radius: var(--border-radius);
+      box-sizing: border-box;
+      transition: border-color 0.3s, box-shadow 0.3s;
+      font-weight: 500;
+    }
+
+    input:focus {
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+      outline: none;
+    }
+
+    /* Icono de moneda dentro del input (estético) */
+    .currency-symbol {
+        position: absolute;
+        right: 15px;
+        top: 43px; 
+        font-weight: 700;
+        color: var(--secondary-color);
+        pointer-events: none; 
+        font-size: 1rem;
+    }
+
+    /* Estilos del Botón de Reset */
+    .reset-button-container {
+        text-align: center;
+        margin-top: 25px;
+    }
+
+    #resetButton {
+        padding: 10px 20px;
+        background-color: var(--secondary-color);
+        color: white;
+        border: none;
+        border-radius: var(--border-radius);
+        cursor: pointer;
+        font-size: 1rem;
+        font-weight: 500;
+        transition: background-color 0.3s, transform 0.1s;
+    }
+
+    #resetButton:hover {
+        background-color: #5a6268;
+    }
+    #resetButton:active {
+        transform: scale(0.98);
+    }
+    
+    .info {
+      text-align: center;
+      color: var(--secondary-color);
+      font-size: 0.8rem;
+      margin-top: 30px;
+      padding-top: 10px;
+      border-top: 1px dashed #dee2e6;
+    }
+    .info a {
+        color: var(--primary-color);
+        text-decoration: none;
+        font-weight: 500;
+    }
+    
+    .error {
+      color: #dc3545; 
+      text-align: center;
+      font-weight: 500;
+      margin-bottom: 15px;
+    }
+
+    .footer-developer {
+        text-align: center;
+        color: #adb5bd; /* Gris más claro para el pie de autor */
+        font-size: 0.75rem;
+        margin-top: 15px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1><span style="color: #ffc107;">💱</span> Conversor de Monedas</h1>
+    <p class="subtitle">Ingresa un valor para COP, USD o CLP.</p>
+
+    <div class="input-group">
+      <label for="cop">Pesos Colombianos (COP)</label>
+      <input type="text" id="cop" placeholder="Ej. 200.000" oninput="handleInput('COP')">
+      <span class="currency-symbol">COP</span>
+    </div>
+
+    <div class="input-group">
+      <label for="usd">Dólares Estadounidenses (USD)</label>
+      <input type="text" id="usd" placeholder="Ej. 20.00 o 20,00" oninput="handleInput('USD')">
+      <span class="currency-symbol">USD</span>
+    </div>
+
+    <div class="input-group">
+      <label for="clp">Pesos Chilenos (CLP)</label>
+      <input type="text" id="clp" placeholder="Ej. 45.000" oninput="handleInput('CLP')">
+      <span class="currency-symbol">CLP</span>
+    </div>
+    
+    <div id="error" class="error"></div>
+    
+    <div class="reset-button-container">
+        <button id="resetButton" onclick="resetConverter()">Nueva Conversión 🔄</button>
+    </div>
+
+    <div class="info">Tasas actualizadas desde <a href="https://www.exchangerate-api.com" target="_blank">ExchangeRate-API</a></div>
+    
+    <p class="footer-developer">Desarrollado por William Salazar</p>
+  </div>
+
+  <script>
+    let rates = null;
+    let updating = false; 
+
+    // Cargar tasas al iniciar
+    fetchRates();
+
+    async function fetchRates() {
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/USD');
+        const data = await res.json();
+        if (data.result === 'success') {
+          rates = data.rates;
+        } else {
+          throw new Error('API error: result not success');
+        }
+      } catch (err) {
+        document.getElementById('error').textContent = '⚠️ No se pudieron cargar las tasas.';
+        console.error("Error al obtener tasas:", err);
+      }
+    }
+
+    function formatNumber(num, decimals = 2) {
+      if (isNaN(num)) return ''; 
+      
+      // Redondear y formatear
+      num = Number(num.toFixed(decimals));
+      
+      // Usa 'es-CO' para separador de miles con punto y decimales con coma (cuando aplica)
+      return num.toLocaleString('es-CO', { 
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    /**
+     * Parsear la entrada. 
+     */
+    function parseInput(value, allowDecimals = true) {
+      if (!value) return NaN;
+      value = value.trim();
+      
+      let num;
+      
+      if (!allowDecimals) {
+        // Lógica para COP y CLP: eliminar todos los separadores (punto y coma) y convertir a entero.
+        value = value.replace(/[.,]/g, '');
+        num = parseInt(value);
+      } else {
+        // Lógica para USD: aceptar decimales.
+        
+        // 1. Reemplazar coma por punto para unificar el separador decimal.
+        value = value.replace(/,/g, '.');
+        
+        // 2. Eliminar todo lo que NO sea un dígito o un punto.
+        value = value.replace(/[^\d.]/g, '');
+
+        // 3. Asegurarse de que solo haya un punto decimal (eliminar puntos extra).
+        const parts = value.split('.');
+        if (parts.length > 2) {
+            value = parts.shift() + '.' + parts.join('');
+        }
+        
+        num = parseFloat(value);
+      }
+      
+      return isNaN(num) ? NaN : num;
+    }
+
+    function handleInput(fromCurrency) {
+      // 1. Bloqueo inicial y chequeo de tasas
+      if (updating || !rates) return;
+
+      const copInput = document.getElementById('cop');
+      const usdInput = document.getElementById('usd');
+      const clpInput = document.getElementById('clp');
+
+      document.getElementById('error').textContent = '';
+
+      const allowDecimals = (fromCurrency === 'USD');
+      const currentInput = document.getElementById(fromCurrency.toLowerCase());
+      const rawValue = currentInput.value;
+      const value = parseInput(rawValue, allowDecimals);
+
+      // 2. Manejo de entrada no numérica o vacía
+      if (isNaN(value) || rawValue === '') {
+        // Si el usuario borra el campo o es inválido, limpiamos los demás
+        if(rawValue === '') {
+            updating = true;
+            copInput.value = '';
+            usdInput.value = '';
+            clpInput.value = '';
+            updating = false; // DESBLOQUEAR AQUÍ es crucial
+        }
+        return;
+      }
+      
+      const cursorPosition = currentInput.selectionStart; // Guardar la posición del cursor
+
+      // 3. Inicio del proceso de conversión
+      updating = true; // Bloquea nuevas llamadas mientras se actualizan los campos
+
+      // Convertir a USD (Moneda Pivote)
+      let usdValue;
+      if (fromCurrency === 'USD') {
+        usdValue = value;
+      } else if (fromCurrency === 'COP') {
+        usdValue = value / rates.COP;
+      } else if (fromCurrency === 'CLP') {
+        usdValue = value / rates.CLP;
+      }
+
+      // 4. Actualizar los otros campos
+      copInput.value = formatNumber(usdValue * rates.COP, 0);
+      clpInput.value = formatNumber(usdValue * rates.CLP, 0);
+      usdInput.value = formatNumber(usdValue, 2);
+
+      // Mantiene la entrada 'cruda' del usuario (incluyendo el punto/coma final) 
+      // si el usuario aún está escribiendo, para evitar que el formato lo reinicie.
+      if (fromCurrency === 'USD' && (rawValue.endsWith('.') || rawValue.endsWith(','))) {
+          usdInput.value = rawValue;
+          currentInput.setSelectionRange(cursorPosition, cursorPosition);
+      } else if (fromCurrency === 'USD') {
+          // Si el usuario solo escribió números, forzar el cursor a mantenerse
+          currentInput.setSelectionRange(cursorPosition, cursorPosition);
+      }
+
+
+      // 5. DESBLOQUEO FINAL
+      updating = false;
+    }
+    
+    function resetConverter() {
+        document.getElementById('cop').value = '';
+        document.getElementById('usd').value = '';
+        document.getElementById('clp').value = '';
+        document.getElementById('error').textContent = ''; 
+    }
+  </script>
+</body>
+</html>
